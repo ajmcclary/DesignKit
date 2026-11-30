@@ -5,6 +5,15 @@ All notable changes to DesignKit are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-11-30
+
+### Changed
+
+- Lower the platform floor from macOS 27 / iOS 27 to macOS 14 / iOS 17. The 27
+  floor was the workspace default, not a requirement of the tokens, themes or
+  theme-selection targets; a consumer cannot declare a floor below a
+  dependency's, so it forced every dependent up to 27. No source change.
+
 ## [3.0.1] - 2026-11-09
 
 ### Fixed

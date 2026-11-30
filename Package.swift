@@ -9,8 +9,8 @@ let swiftSettings: [SwiftSetting] = [
 let package = Package(
     name: "DesignKit",
     platforms: [
-        .macOS("27.0"),
-        .iOS("27.0")
+        .macOS(.v14),
+        .iOS(.v17)
     ],
     products: [
         .library(name: "DesignKitTokens", targets: ["DesignKitTokens"]),
