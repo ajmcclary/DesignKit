@@ -69,3 +69,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: xcodebuild generic/platform=iOS
         run: xcodebuild -scheme DesignKit-Package -destination 'generic/platform=iOS' -quiet build CODE_SIGNING_ALLOWED=NO
+
+  platforms:
+    name: visionOS · watchOS · tvOS · build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: xcodebuild generic/platform=visionOS Simulator
+        run: xcodebuild -scheme DesignKit-Package -destination 'generic/platform=visionOS Simulator' -quiet build CODE_SIGNING_ALLOWED=NO
+      - name: xcodebuild generic/platform=watchOS Simulator
+        run: xcodebuild -scheme DesignKit-Package -destination 'generic/platform=watchOS Simulator' -quiet build CODE_SIGNING_ALLOWED=NO
+      - name: xcodebuild generic/platform=tvOS Simulator
+        run: xcodebuild -scheme DesignKit-Package -destination 'generic/platform=tvOS Simulator' -quiet build CODE_SIGNING_ALLOWED=NO

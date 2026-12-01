@@ -75,13 +75,13 @@ class Check(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
             out = Path(tmp) / "Theme+ReadyRoom.swift"
-            self.assertEqual(main(["--sources", str(sources), "--output", str(out), "--layout-output", str(Path(tmp) / "Size+Layout.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"), "--palette-output", str(Path(tmp) / "Palette+Generated.swift")]), 0)
-            self.assertEqual(main(["--check", "--sources", str(sources), "--output", str(out), "--layout-output", str(Path(tmp) / "Size+Layout.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"), "--palette-output", str(Path(tmp) / "Palette+Generated.swift")]), 0)
+            self.assertEqual(main(["--sources", str(sources), "--output", str(out), "--layout-output", str(Path(tmp) / "Size+Layout.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"), "--palette-output", str(Path(tmp) / "Palette+Generated.swift"), "--semantic-output", str(Path(tmp) / "SemanticPalette+Generated.swift")]), 0)
+            self.assertEqual(main(["--check", "--sources", str(sources), "--output", str(out), "--layout-output", str(Path(tmp) / "Size+Layout.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"), "--palette-output", str(Path(tmp) / "Palette+Generated.swift"), "--semantic-output", str(Path(tmp) / "SemanticPalette+Generated.swift")]), 0)
             sem = json.loads((sources / "semantic.json").read_text())
             next(t for t in sem["tokens"] if t["name"] == "accent")["value"]["light"] = "#5a9dd8"
             (sources / "semantic.json").write_text(json.dumps(sem))
             with contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(main(["--check", "--sources", str(sources), "--output", str(out), "--layout-output", str(Path(tmp) / "Size+Layout.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"), "--palette-output", str(Path(tmp) / "Palette+Generated.swift")]), 1)
+                self.assertEqual(main(["--check", "--sources", str(sources), "--output", str(out), "--layout-output", str(Path(tmp) / "Size+Layout.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"), "--palette-output", str(Path(tmp) / "Palette+Generated.swift"), "--semantic-output", str(Path(tmp) / "SemanticPalette+Generated.swift")]), 1)
             self.assertIn("Theme+ReadyRoom.swift", err.getvalue())
             self.assertIn("0x5A9DD8", err.getvalue())
 
@@ -126,7 +126,7 @@ class Layout(unittest.TestCase):
             layout_out = Path(tmp) / "Size+Layout.swift"
             argv = ["--sources", str(sources), "--output", str(out), "--layout-output", str(layout_out),
                     "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"),
-                    "--palette-output", str(Path(tmp) / "Palette+Generated.swift")]
+                    "--palette-output", str(Path(tmp) / "Palette+Generated.swift"), "--semantic-output", str(Path(tmp) / "SemanticPalette+Generated.swift")]
             self.assertEqual(main(argv), 0)
             self.assertEqual(main(["--check"] + argv), 0)
             css = (sources / "platform.css").read_text().replace("--layout-inspector-ideal: 300px", "--layout-inspector-ideal: 312px")
@@ -164,7 +164,7 @@ class Scalars(unittest.TestCase):
             sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
             argv = ["--sources", str(sources), "--output", str(Path(tmp) / "a.swift"),
                     "--layout-output", str(Path(tmp) / "b.swift"), "--tokens-output", str(Path(tmp) / "Tokens+Generated.swift"),
-                    "--palette-output", str(Path(tmp) / "Palette+Generated.swift")]
+                    "--palette-output", str(Path(tmp) / "Palette+Generated.swift"), "--semantic-output", str(Path(tmp) / "SemanticPalette+Generated.swift")]
             self.assertEqual(main(argv), 0)
             self.assertEqual(main(["--check"] + argv), 0)
             data = json.loads((sources / "tokens.json").read_text())
@@ -210,6 +210,264 @@ class Palette(unittest.TestCase):
                      "extension Tokens.Palette.TrafficLight {", "public static let close = Tokens.Color(hex: 0xFF5C60)",
                      "extension Tokens.Palette.ANSI {", "public static let red = Tokens.Color(hex: 0xF44747)"):
             self.assertIn(line, swift)
+
+
+class Shadows(unittest.TestCase):
+    """CSS box-shadow shorthand -> one Tokens.Elevation.Shadow layer: (rgb, alpha, blur, x, y)."""
+    def test_parsesOffsetsBlurAndRgbaColour(self):
+        self.assertEqual(generate_themes.parse_shadow("0 1px 3px rgba(0, 0, 0, 0.12)"), (0x000000, 0.12, 3, 0, 1))
+
+    def test_parsesANegativeFractionalOffset(self):
+        self.assertEqual(generate_themes.parse_shadow("-0.75px 2px 4px rgba(10, 20, 30, 0.3)"), (0x0A141E, 0.3, 4, -0.75, 2))
+        self.assertEqual(generate_themes.parse_shadow("0 -8px 20px rgba(0,0,0,0.30)"), (0x000000, 0.3, 20, 0, -8))
+
+    def test_parsesAHexColourAndAColourWrittenFirst(self):
+        self.assertEqual(generate_themes.parse_shadow("1.25px 0 0 #e6e6e6"), (0xE6E6E6, 1.0, 0, 1.25, 0))
+        self.assertEqual(generate_themes.parse_shadow("rgba(0, 0, 0, 0.5) 0 2px 5px"), (0x000000, 0.5, 5, 0, 2))
+
+    def test_blurDefaultsToZeroAndAZeroSpreadIsAccepted(self):
+        self.assertEqual(generate_themes.parse_shadow("0 4px rgba(0,0,0,0.2)"), (0x000000, 0.2, 0, 0, 4))
+        self.assertEqual(generate_themes.parse_shadow("0 4px 10px 0 rgba(0,0,0,0.2)"), (0x000000, 0.2, 10, 0, 4))
+
+    def test_moreLayersThanShadowCanHoldAreRefused(self):
+        # m27-win-shadow's real value: two layers. Shadow holds one, and dropping one silently is a defect.
+        with self.assertRaises(UnresolvableToken) as cm:
+            generate_themes.parse_shadow("0 0 1px rgba(0,0,0,1), 0 18px 54px rgba(0,0,0,0.6)", "m27-win-shadow")
+        self.assertIn("m27-win-shadow", str(cm.exception))
+        self.assertIn("2 layers", str(cm.exception))
+
+    def test_insetSpreadAndMalformedValuesAreRefused(self):
+        for text in ("inset 0 40px 10px -40px #1a1a1a", "0 8px 15px 2px rgba(0,0,0,0.04)", "0 1px 3px", "1px rgba(0,0,0,0.1)",
+                     "0 1em 3px rgba(0,0,0,0.1)", "0 1px -3px rgba(0,0,0,0.1)", ""):
+            with self.assertRaises(UnresolvableToken, msg=text):
+                generate_themes.parse_shadow(text, "shadow-x")
+
+    def test_everyShadowTokenInTheFamilyIsLoadedPerTheme(self):
+        shadows = generate_themes.load_shadows(SOURCES_DIR)
+        self.assertEqual(shadows["shadow-card"], {"light": "0 1px 3px rgba(0, 0, 0, 0.12)", "root-light": "0 1px 2px rgba(0, 0, 0, 0.05)"})
+        self.assertIn("m27-win-shadow", shadows)
+
+
+class SemanticPalette(unittest.TestCase):
+    def _render(self, commit="9fa9816f"):
+        return generate_themes.render_semantic(
+            load_tokens(SOURCES_DIR), generate_themes.load_shadows(SOURCES_DIR),
+            generate_themes.load_scalars(SOURCES_DIR), source_commit=commit)
+
+    @staticmethod
+    def _instances(swift):
+        """The argument lines of the `dark` and the `light` instance, by member name."""
+        out = {}
+        for theme in ("dark", "light"):
+            start = swift.index(f"public static let {theme} = Tokens.SemanticPalette(")
+            body = swift[start:swift.index("\n    )\n", start)]
+            out[theme] = dict(line.strip().rstrip(",").split(": ", 1) for line in body.splitlines()[1:])
+        return out
+
+    def test_rendersOneMemberPerTableRow(self):
+        swift = self._render()
+        self.assertEqual(swift.splitlines()[0],
+                         "// GENERATED by Scripts/generate-themes.py from Scripts/token-sources "
+                         "(Platform design-system 9fa9816f). Do not edit; run --sync.")
+        self.assertIn("extension Tokens {", swift)
+        self.assertIn("    public struct SemanticPalette: Hashable, Sendable {", swift)
+        types = {"color": "Tokens.Color", "shadow": "Tokens.Elevation.Shadow", "px": "Double", "number": "Double"}
+        instances = self._instances(swift)
+        for member, token, kind in generate_themes.SEMANTIC_MAP:
+            self.assertIn(f"        /// `{token}`.\n        public let {member}: {types[kind]}\n", swift)
+            self.assertIn(member, instances["dark"])
+            self.assertIn(member, instances["light"])
+        self.assertEqual(len(instances["dark"]), len(generate_themes.SEMANTIC_MAP))
+        self.assertEqual(len(instances["light"]), len(generate_themes.SEMANTIC_MAP))
+        self.assertEqual(swift.count("public let "), len(generate_themes.SEMANTIC_MAP))
+
+    def test_tableNamesAreUniqueAndTheCamelCasedTokenNames(self):
+        members = [row[0] for row in generate_themes.SEMANTIC_MAP]
+        tokens = [row[1] for row in generate_themes.SEMANTIC_MAP]
+        self.assertEqual(len(set(members)), len(members))
+        self.assertEqual(len(set(tokens)), len(tokens))
+        for member, token, kind in generate_themes.SEMANTIC_MAP:
+            head, *rest = token.split("-")
+            self.assertEqual(member, head + "".join(part.capitalize() for part in rest), token)
+            self.assertIn(kind, ("color", "shadow", "px", "number"), token)
+
+    def test_coversEveryRoleFamilyTheProviderReads(self):
+        tokens = {row[1] for row in generate_themes.SEMANTIC_MAP}
+        for token in ("bg", "bg-surface", "bg-elevated", "bg-sunken", "fg-tertiary", "border-hairline", "focus-ring",
+                      "row-hover", "field-border-focus", "btn-primary-fill", "btn-secondary-on", "status-info-fg",
+                      "ring-running", "shadow-dropdown", "glass-surface-hover", "glass-blur", "glass-tint-op",
+                      "ansi-magenta", "syntax-keyword", "widget-vibrant-primary", "widget-vibrant-bg-op",
+                      "accent-op-hover-fill", "accent", "accent-hover", "accent-text",
+                      "fill-primary", "fill-quinary", "status-caution", "status-paused"):
+            self.assertIn(token, tokens)
+
+    def test_valuesOfEveryKind(self):
+        dark = self._instances(self._render())["dark"]
+        self.assertEqual(dark["fg"], "Tokens.Color(hex: 0xFFFFFF, alpha: 0.85)")
+        self.assertEqual(dark["shadowDropdown"],
+                         "Tokens.Elevation.Shadow(color: Tokens.Color(hex: 0x000000, alpha: 0.22), blur: 10, x: 0, y: 4)")
+        self.assertEqual(dark["glassBlur"], "20")              # 20px
+        self.assertEqual(dark["glassClearBlur"], "40")
+        self.assertEqual(dark["glassTintOp"], "0.12")          # a bare number
+        self.assertEqual(dark["accentOpHoverFill"], "0.2")
+        self.assertEqual(dark["widgetVibrantBgOp"], "0.1")
+
+    def test_darkAndLightAreNotSwapped(self):
+        # The naming trap: in the token files the key "light" is the DARK base and
+        # "root-light" is the light theme. Read both raw values and pin where each lands.
+        semantic = {t["name"]: t["value"] for t in json.loads((SOURCES_DIR / "semantic.json").read_text())["tokens"]}
+        self.assertEqual(semantic["bg"], {"light": "#1e1e1e", "root-light": "#ffffff"})
+        instances = self._instances(self._render())
+        self.assertEqual(instances["dark"]["bg"], "Tokens.Color(hex: 0x1E1E1E)")
+        self.assertEqual(instances["light"]["bg"], "Tokens.Color(hex: 0xFFFFFF)")
+        self.assertEqual(instances["dark"]["accent"], "Tokens.Color(hex: 0x0A99FF)")
+        self.assertEqual(instances["light"]["accent"], "Tokens.Color(hex: 0x0078F0)")
+        self.assertEqual(instances["dark"]["fg"], "Tokens.Color(hex: 0xFFFFFF, alpha: 0.85)")
+        self.assertEqual(instances["light"]["fg"], "Tokens.Color(hex: 0x000000, alpha: 0.85)")
+        self.assertEqual(instances["dark"]["shadowCard"],
+                         "Tokens.Elevation.Shadow(color: Tokens.Color(hex: 0x000000, alpha: 0.12), blur: 3, x: 0, y: 1)")
+        self.assertEqual(instances["light"]["shadowCard"],
+                         "Tokens.Elevation.Shadow(color: Tokens.Color(hex: 0x000000, alpha: 0.05), blur: 2, x: 0, y: 1)")
+
+    def test_aTokenWithNoLightValueInheritsTheDarkBase(self):
+        instances = self._instances(self._render())
+        # A plain value with no root-light override is the same in both themes.
+        for member, value in (("accentContrast", "Tokens.Color(hex: 0xFFFFFF)"), ("ansiRed", "Tokens.Color(hex: 0xF44747)")):
+            self.assertEqual(instances["dark"][member], value)
+            self.assertEqual(instances["light"][member], value)
+        # An ALIAS with no root-light override is inherited as an alias and then
+        # resolved inside the light theme: status-paused -> {status-warning}.
+        self.assertEqual(instances["dark"]["statusPaused"], "Tokens.Color(hex: 0xFF9F0A)")
+        self.assertEqual(instances["light"]["statusPaused"], "Tokens.Color(hex: 0xC57300)")
+        self.assertEqual(instances["light"]["statusPaused"], instances["light"]["statusWarning"])
+        self.assertEqual(instances["dark"]["ringRunning"], instances["dark"]["statusSuccess"])
+        self.assertEqual(instances["light"]["ringRunning"], "Tokens.Color(hex: 0x299B45)")
+        self.assertEqual(instances["light"]["focusRing"], instances["light"]["accent"])
+        # Two alias hops: btn-secondary-on -> {fg1} -> {fg}.
+        self.assertEqual(instances["light"]["btnSecondaryOn"], instances["light"]["fg"])
+        # An alias on the dark side only: field-bg is {bg-surface} in the dark base, #ffffff in Root Light.
+        self.assertEqual(instances["dark"]["fieldBg"], instances["dark"]["bgSurface"])
+        self.assertEqual(instances["light"]["fieldBg"], "Tokens.Color(hex: 0xFFFFFF)")
+
+    def test_swappingTheThemeKeysInTheSourcesSwapsTheOutput(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
+            sem = json.loads((sources / "semantic.json").read_text())
+            bg = next(t for t in sem["tokens"] if t["name"] == "bg")
+            bg["value"] = {"light": bg["value"]["root-light"], "root-light": bg["value"]["light"]}
+            (sources / "semantic.json").write_text(json.dumps(sem))
+            instances = self._instances(generate_themes.render_semantic(
+                load_tokens(sources), generate_themes.load_shadows(sources), generate_themes.load_scalars(sources), "x"))
+            self.assertEqual(instances["dark"]["bg"], "Tokens.Color(hex: 0xFFFFFF)")
+            self.assertEqual(instances["light"]["bg"], "Tokens.Color(hex: 0x1E1E1E)")
+
+    def test_unknownTokenFailsLoudly(self):
+        for row in (("noSuchColour", "no-such-colour", "color"), ("shadowNope", "shadow-nope", "shadow"),
+                    ("glassNopeBlur", "glass-nope-blur", "px"), ("accentOpNope", "accent-op-nope", "number")):
+            saved = list(generate_themes.SEMANTIC_MAP)
+            generate_themes.SEMANTIC_MAP.append(row)
+            try:
+                with self.assertRaises(UnresolvableToken) as cm:
+                    self._render()
+                self.assertIn(row[1], str(cm.exception))
+            finally:
+                generate_themes.SEMANTIC_MAP[:] = saved
+
+    def test_aMissingTokenStopsGenerationWithExitTwo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
+            data = json.loads((sources / "tokens.json").read_text())
+            data["shadow"]["tokens"] = [t for t in data["shadow"]["tokens"] if t["name"] != "shadow-modal"]
+            (sources / "tokens.json").write_text(json.dumps(data))
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(self._argv(tmp, sources)), 2)
+            self.assertIn("shadow-modal", err.getvalue())
+            self.assertFalse((Path(tmp) / "SemanticPalette+Generated.swift").exists())
+
+    def test_aTableShadowWithTwoLayersStopsGeneration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
+            data = json.loads((sources / "tokens.json").read_text())
+            next(t for t in data["shadow"]["tokens"] if t["name"] == "shadow-card")["value"]["root-light"] = (
+                "0 0 1px rgba(0,0,0,0.8), 0 1px 2px rgba(0, 0, 0, 0.05)")
+            (sources / "tokens.json").write_text(json.dumps(data))
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(self._argv(tmp, sources)), 2)
+            self.assertIn("shadow-card", err.getvalue())
+            self.assertIn("2 layers", err.getvalue())
+
+    def test_aKindThatDoesNotFitTheValueIsRefused(self):
+        saved = list(generate_themes.SEMANTIC_MAP)
+        try:
+            for wrong in (("glassBlur", "glass-blur", "number"), ("glassTintOp", "glass-tint-op", "px"),
+                          ("glassBlur", "glass-blur", "length")):  # the last: a kind the table does not define
+                generate_themes.SEMANTIC_MAP[:] = [wrong if row[0] == wrong[0] else row for row in saved]
+                with self.assertRaises(UnresolvableToken) as cm:
+                    self._render()
+                self.assertIn(wrong[1], str(cm.exception))
+        finally:
+            generate_themes.SEMANTIC_MAP[:] = saved
+
+    @staticmethod
+    def _argv(tmp, sources):
+        return ["--sources", str(sources), "--output", str(Path(tmp) / "a.swift"), "--layout-output", str(Path(tmp) / "b.swift"),
+                "--tokens-output", str(Path(tmp) / "c.swift"), "--palette-output", str(Path(tmp) / "d.swift"),
+                "--semantic-output", str(Path(tmp) / "SemanticPalette+Generated.swift")]
+
+    def test_checkCoversSemanticOutput(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
+            argv = self._argv(tmp, sources)
+            self.assertEqual(main(argv), 0)
+            self.assertEqual(main(["--check"] + argv), 0)
+            # A token only the semantic palette reads: no other generated file may be what trips the check.
+            data = json.loads((sources / "tokens.json").read_text())
+            next(t for t in data["shadow"]["tokens"] if t["name"] == "shadow-card")["value"]["light"] = "0 1px 7px rgba(0, 0, 0, 0.12)"
+            (sources / "tokens.json").write_text(json.dumps(data))
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["--check"] + argv), 1)
+            self.assertIn("SemanticPalette+Generated.swift", err.getvalue())
+            self.assertIn("blur: 7", err.getvalue())
+            for other in ("a.swift", "b.swift", "c.swift", "d.swift"):
+                self.assertNotIn(f"/{other} is stale", err.getvalue())  # the leading slash: "…Generated.swift" ends in "d.swift"
+
+    def test_checkFailsWhenTheSemanticFileIsMissing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sources = Path(shutil.copytree(SOURCES_DIR, Path(tmp) / "token-sources"))
+            argv = self._argv(tmp, sources)
+            self.assertEqual(main(argv), 0)
+            (Path(tmp) / "SemanticPalette+Generated.swift").unlink()
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["--check"] + argv), 1)
+            self.assertIn("SemanticPalette+Generated.swift", err.getvalue())
+
+    def test_syncRegeneratesTheSemanticFile(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            # A stand-in design-system checkout: the vendored files in the layout --sync reads, in a git repository.
+            design_system = Path(tmp) / "design-system"
+            (design_system / "tokens").mkdir(parents=True)
+            for src, dst in (("semantic.json", "tokens/semantic.json"), ("tokens.json", "tokens.json"),
+                             ("type-scales.json", "tokens/type-scales.json"), ("platform.css", "platform.css")):
+                shutil.copyfile(SOURCES_DIR / src, design_system / dst)
+            data = json.loads((design_system / "tokens.json").read_text())
+            next(t for t in data["shadow"]["tokens"] if t["name"] == "shadow-modal")["value"]["light"] = "0 9px 21px rgba(0, 0, 0, 0.31)"
+            (design_system / "tokens.json").write_text(json.dumps(data))
+            git = ["git", "-C", str(design_system), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                   "-c", "commit.gpgsign=false"]
+            for command in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "tokens"]):
+                subprocess.run(git + command, check=True, capture_output=True)
+            commit = subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+            sources = Path(tmp) / "token-sources"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--sync", "--design-system", str(design_system)] + self._argv(tmp, sources)), 0)
+            swift = (Path(tmp) / "SemanticPalette+Generated.swift").read_text()
+            self.assertIn(f"Platform design-system {commit[:8]}", swift.splitlines()[0])
+            self.assertEqual(self._instances(swift)["dark"]["shadowModal"],
+                             "Tokens.Elevation.Shadow(color: Tokens.Color(hex: 0x000000, alpha: 0.31), blur: 21, x: 0, y: 9)")
+
+    def test_theCommittedFileIsWhatTheGeneratorRenders(self):
+        self.assertEqual(generate_themes.SEMANTIC_OUTPUT.read_text(), self._render(generate_themes._source_commit(SOURCES_DIR)))
 
 
 if __name__ == "__main__":

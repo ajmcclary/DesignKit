@@ -9,8 +9,9 @@
                                  Swift differs
     (no flags)                   regenerate Sources/DesignKitThemes/Themes/Theme+ReadyRoom.swift,
                                  Sources/DesignKitTokens/Size+Layout.swift,
-                                 Sources/DesignKitTokens/Tokens+Generated.swift and
-                                 Sources/DesignKitTokens/Palette+Generated.swift
+                                 Sources/DesignKitTokens/Tokens+Generated.swift,
+                                 Sources/DesignKitTokens/Palette+Generated.swift and
+                                 Sources/DesignKitTokens/SemanticPalette+Generated.swift
 
 Exit 2 when a token or alias cannot be resolved. Standard library only.
 """
@@ -29,6 +30,7 @@ OUTPUT = SCRIPTS_DIR.parent / "Sources" / "DesignKitThemes" / "Themes" / "Theme+
 LAYOUT_OUTPUT = SCRIPTS_DIR.parent / "Sources" / "DesignKitTokens" / "Size+Layout.swift"
 TOKENS_OUTPUT = SCRIPTS_DIR.parent / "Sources" / "DesignKitTokens" / "Tokens+Generated.swift"
 PALETTE_OUTPUT = SCRIPTS_DIR.parent / "Sources" / "DesignKitTokens" / "Palette+Generated.swift"
+SEMANTIC_OUTPUT = SCRIPTS_DIR.parent / "Sources" / "DesignKitTokens" / "SemanticPalette+Generated.swift"
 
 # The design system's theme keys are historical: "light" is the DARK base theme,
 # "root-light" is the light theme. A value missing from root-light inherits the base.
@@ -102,6 +104,80 @@ SCALAR_MAP = [
     ("Opacity", "disabled", "op-disabled", "double"), ("Opacity", "medium", "op-medium", "double"),
     ("Opacity", "strong", "op-strong", "double"), ("Opacity", "heavy", "op-heavy", "double"),
     ("Opacity", "near", "op-near", "double"),
+]
+
+# Tokens.SemanticPalette member -> (design-system token, kind): one theme's semantic
+# tokens under the design system's own names, emitted once for the dark base and once
+# for Root Light. kind: "color" (semantic.json, then tokens.json's colour family),
+# "shadow" (a single-layer CSS box-shadow from tokens.json's shadow family), "px" (a px
+# length) or "number" (a bare number, such as an opacity). The member is the token name
+# in camelCase; the tests hold the table to that. A token the files do not define stops
+# generation. Every row is reviewable.
+SEMANTIC_MAP = [
+    # Surfaces. bg-surface and bg-sunken are the design system's legacy aliases of
+    # bg-secondary and bg-tertiary; they are the names the SwiftUI layer's roles carry.
+    ("bg", "bg", "color"), ("bgSurface", "bg-surface", "color"),
+    ("bgElevated", "bg-elevated", "color"), ("bgSunken", "bg-sunken", "color"),
+    # Text and glyph ink.
+    ("fg", "fg", "color"), ("fgSecondary", "fg-secondary", "color"),
+    ("fgTertiary", "fg-tertiary", "color"), ("fgDisabled", "fg-disabled", "color"),
+    # Borders and the focus ring.
+    ("borderHairline", "border-hairline", "color"), ("borderSubtle", "border-subtle", "color"),
+    ("borderStrong", "border-strong", "color"), ("focusRing", "focus-ring", "color"),
+    # Rows.
+    ("rowHover", "row-hover", "color"), ("rowPressed", "row-pressed", "color"), ("rowSelected", "row-selected", "color"),
+    # The accent.
+    ("accent", "accent", "color"), ("accentHover", "accent-hover", "color"),
+    ("accentText", "accent-text", "color"), ("accentContrast", "accent-contrast", "color"),
+    # The neutral fill ladder, strongest first.
+    ("fillPrimary", "fill-primary", "color"), ("fillSecondary", "fill-secondary", "color"),
+    ("fillTertiary", "fill-tertiary", "color"), ("fillQuaternary", "fill-quaternary", "color"),
+    ("fillQuinary", "fill-quinary", "color"),
+    # Fields.
+    ("fieldBg", "field-bg", "color"), ("fieldBorder", "field-border", "color"),
+    ("fieldBorderHover", "field-border-hover", "color"), ("fieldBorderFocus", "field-border-focus", "color"),
+    ("fieldBorderError", "field-border-error", "color"),
+    # Buttons.
+    ("btnPrimaryFill", "btn-primary-fill", "color"), ("btnPrimaryOn", "btn-primary-on", "color"),
+    ("btnTonalFill", "btn-tonal-fill", "color"), ("btnTonalOn", "btn-tonal-on", "color"),
+    ("btnSecondaryFill", "btn-secondary-fill", "color"), ("btnSecondaryOn", "btn-secondary-on", "color"),
+    ("btnSecondaryBorder", "btn-secondary-border", "color"),
+    # Status: the fill and the text colour of each, then the two single-colour statuses.
+    ("statusSuccess", "status-success", "color"), ("statusSuccessFg", "status-success-fg", "color"),
+    ("statusWarning", "status-warning", "color"), ("statusWarningFg", "status-warning-fg", "color"),
+    ("statusError", "status-error", "color"), ("statusErrorFg", "status-error-fg", "color"),
+    ("statusInfo", "status-info", "color"), ("statusInfoFg", "status-info-fg", "color"),
+    ("statusCaution", "status-caution", "color"), ("statusPaused", "status-paused", "color"),
+    # Live-status rings.
+    ("ringRunning", "ring-running", "color"), ("ringPending", "ring-pending", "color"),
+    ("ringFailed", "ring-failed", "color"), ("ringUnknown", "ring-unknown", "color"),
+    # Elevation.
+    ("shadowCard", "shadow-card", "shadow"), ("shadowElevated", "shadow-elevated", "shadow"),
+    ("shadowDropdown", "shadow-dropdown", "shadow"), ("shadowModal", "shadow-modal", "shadow"),
+    # Glass.
+    ("glassBg", "glass-bg", "color"), ("glassBorder", "glass-border", "color"),
+    ("glassTransport", "glass-transport", "color"), ("glassSurface", "glass-surface", "color"),
+    ("glassSurfaceHover", "glass-surface-hover", "color"), ("glassSurfaceActive", "glass-surface-active", "color"),
+    ("glassPanelBorder", "glass-panel-border", "color"), ("glassHighlight", "glass-highlight", "color"),
+    ("glassBlur", "glass-blur", "px"), ("glassClearBlur", "glass-clear-blur", "px"),
+    ("glassInteractiveBlur", "glass-interactive-blur", "px"), ("glassTintOp", "glass-tint-op", "number"),
+    # Terminal ANSI.
+    ("ansiBlack", "ansi-black", "color"), ("ansiRed", "ansi-red", "color"), ("ansiGreen", "ansi-green", "color"),
+    ("ansiYellow", "ansi-yellow", "color"), ("ansiBlue", "ansi-blue", "color"), ("ansiMagenta", "ansi-magenta", "color"),
+    ("ansiCyan", "ansi-cyan", "color"), ("ansiWhite", "ansi-white", "color"),
+    # Syntax.
+    ("syntaxKeyword", "syntax-keyword", "color"), ("syntaxString", "syntax-string", "color"),
+    ("syntaxError", "syntax-error", "color"),
+    # Extension (widget) rendering.
+    ("widgetVibrantPrimary", "widget-vibrant-primary", "color"), ("widgetVibrantSecondary", "widget-vibrant-secondary", "color"),
+    ("widgetVibrantTertiary", "widget-vibrant-tertiary", "color"), ("widgetVibrantBgOp", "widget-vibrant-bg-op", "number"),
+    ("widgetAccentedPrimary", "widget-accented-primary", "color"), ("widgetAccentedSecondary", "widget-accented-secondary", "color"),
+    # The accent opacity ladder.
+    ("accentOpSubtle", "accent-op-subtle", "number"), ("accentOpFill", "accent-op-fill", "number"),
+    ("accentOpSelectedRow", "accent-op-selected-row", "number"), ("accentOpActiveFill", "accent-op-active-fill", "number"),
+    ("accentOpHoverFill", "accent-op-hover-fill", "number"), ("accentOpGradientHigh", "accent-op-gradient-high", "number"),
+    ("accentOpBorder", "accent-op-border", "number"), ("accentOpActiveBorder", "accent-op-active-border", "number"),
+    ("accentOpGlow", "accent-op-glow", "number"), ("accentOpSolid", "accent-op-solid", "number"),
 ]
 
 # The 29 Zed-named syntax keys DesignKit's themes carry; CodeEditorKit looks them up by name.
@@ -197,12 +273,12 @@ def _per_theme(value):
     return dict(value) if isinstance(value, dict) else {DARK: value}
 
 
-def resolve(tokens, name, theme, _seen=()):
+def _resolve_value(lookup, name, theme, _seen=()):
+    """The value text of `name` in `theme`. A value missing from the theme inherits the
+    dark base; an alias (`{other}`) is followed inside the same theme."""
     if name in _seen:
         raise UnresolvableToken(f"alias cycle through {name!r}")
-    entry = tokens.semantic.get(name)
-    if entry is None:
-        entry = tokens.extra.get(name)
+    entry = lookup(name)
     if entry is None:
         raise UnresolvableToken(f"unknown token {name!r}")
     value = entry.get(theme)
@@ -212,8 +288,16 @@ def resolve(tokens, name, theme, _seen=()):
         raise UnresolvableToken(f"token {name!r} has no value for {theme!r} or the dark base")
     value = str(value).strip()
     if value.startswith("{") and value.endswith("}"):
-        return resolve(tokens, value[1:-1], theme, _seen + (name,))
-    return parse_color(value)
+        return _resolve_value(lookup, value[1:-1], theme, _seen + (name,))
+    return value
+
+
+def resolve(tokens, name, theme):
+    def lookup(token):
+        entry = tokens.semantic.get(token)
+        return entry if entry is not None else tokens.extra.get(token)
+
+    return parse_color(_resolve_value(lookup, name, theme))
 
 
 # ---------------------------------------------------------------- emission
@@ -548,6 +632,107 @@ def render_palette(tokens, source_commit):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- semantic palette
+
+def load_shadows(sources_dir):
+    """tokens.json's shadow family: name -> {theme: CSS box-shadow text}."""
+    data = json.loads((Path(sources_dir) / "tokens.json").read_text())
+    return {t["name"]: _per_theme(t["value"]) for t in data.get("shadow", {}).get("tokens", [])}
+
+
+_SHADOW_COLOR = r"rgba?\([^()]*\)|oklch\([^()]*\)|#[0-9a-fA-F]+"
+
+
+def _shadow_length(text, name):
+    """A CSS length in a shadow: `0` or a px value."""
+    if re.fullmatch(r"-?0+(?:\.0+)?", text):
+        return 0
+    return _px(text, name)
+
+
+def parse_shadow(text, name="shadow"):
+    """CSS box-shadow shorthand -> (0xRRGGBB, alpha, blur, x, y), the one layer a
+    Tokens.Elevation.Shadow holds: `<x> <y> [<blur> [<spread>]] <colour>`, the colour first
+    or last. Refused, never approximated: more than one layer, `inset`, a spread other than
+    zero and a negative blur, because Shadow has nowhere to put them."""
+    value = str(text).strip()
+    layers = [layer.strip() for layer in re.split(r",(?![^()]*\))", value)]
+    if len(layers) != 1:
+        raise UnresolvableToken(
+            f"{name}: {len(layers)} layers in {value!r}; Tokens.Elevation.Shadow holds one")
+    colors = re.findall(_SHADOW_COLOR, value)
+    if len(colors) != 1:
+        raise UnresolvableToken(f"{name}: expected one colour in shadow {value!r}")
+    parts = re.sub(_SHADOW_COLOR, " ", value).split()
+    if "inset" in parts:
+        raise UnresolvableToken(f"{name}: inset shadow {value!r}; Tokens.Elevation.Shadow is a drop shadow")
+    if not 2 <= len(parts) <= 4:
+        raise UnresolvableToken(f"{name}: expected <x> <y> [<blur> [<spread>]] in shadow {value!r}")
+    lengths = [_shadow_length(part, name) for part in parts] + [0, 0]
+    x, y, blur, spread = lengths[:4]
+    if spread != 0:
+        raise UnresolvableToken(f"{name}: spread {spread} in {value!r}; Tokens.Elevation.Shadow has no spread")
+    if blur < 0:
+        raise UnresolvableToken(f"{name}: negative blur in {value!r}")
+    rgb, alpha = parse_color(colors[0])
+    return rgb, alpha, blur, x, y
+
+
+def _unitless(text, name):
+    m = re.fullmatch(r"\s*(-?[0-9]+(?:\.[0-9]+)?)\s*", str(text))
+    if not m:
+        raise UnresolvableToken(f"{name}: not a bare number ({text!r})")
+    value = float(m.group(1))
+    return int(value) if value.is_integer() else value
+
+
+_SEMANTIC_TYPES = {"color": "Tokens.Color", "shadow": "Tokens.Elevation.Shadow", "px": "Double", "number": "Double"}
+
+
+def _semantic_literal(tokens, shadows, scalars, token, kind, theme):
+    if kind == "color":
+        return _lit(*resolve(tokens, token, theme))
+    if kind == "shadow":
+        rgb, alpha, blur, x, y = parse_shadow(_resolve_value(shadows.get, token, theme), token)
+        return f"Tokens.Elevation.Shadow(color: {_lit(rgb, alpha)}, blur: {blur}, x: {x}, y: {y})"
+    if token not in scalars:
+        raise UnresolvableToken(f"semantic token {token} not found in tokens.json")
+    if kind == "px":
+        return str(_px(scalars[token], token))
+    return str(_unitless(scalars[token], token))
+
+
+def render_semantic(tokens, shadows, scalars, source_commit):
+    lines = [
+        f"// GENERATED by Scripts/generate-themes.py from Scripts/token-sources (Platform design-system {source_commit}). Do not edit; run --sync.",
+        "",
+        "extension Tokens {",
+        "    /// One theme's semantic tokens, named as the design system names them: each member is",
+        "    /// the token of the same name in camelCase (`bg-surface` is `bgSurface`). `dark` holds",
+        "    /// the dark base theme and `light` holds Root Light; a token with no Root Light value",
+        "    /// has its dark-base value in both. Lengths are points; opacities are 0...1.",
+        "    public struct SemanticPalette: Hashable, Sendable {",
+    ]
+    for member, token, kind in SEMANTIC_MAP:
+        if kind not in _SEMANTIC_TYPES:
+            raise UnresolvableToken(f"semantic token {token}: unknown kind {kind!r}")
+        lines.append(f"        /// `{token}`.")
+        lines.append(f"        public let {member}: {_SEMANTIC_TYPES[kind]}")
+    lines += ["    }", "}", "", "extension Tokens.SemanticPalette {"]
+    for theme, doc in ((DARK, "The dark base theme."), (LIGHT, "Root Light.")):
+        instance = "dark" if theme == DARK else "light"
+        lines.append(f"    /// {doc}")
+        lines.append(f"    public static let {instance} = Tokens.SemanticPalette(")
+        arguments = [f"        {member}: {_semantic_literal(tokens, shadows, scalars, token, kind, theme)}"
+                     for member, token, kind in SEMANTIC_MAP]
+        lines.append(",\n".join(arguments))
+        lines.append("    )")
+        if theme == DARK:
+            lines.append("")
+    lines += ["}", ""]
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- CLI
 
 def _source_commit(sources_dir):
@@ -588,6 +773,7 @@ def main(argv=None):
     parser.add_argument("--layout-output", metavar="FILE", default=str(LAYOUT_OUTPUT))
     parser.add_argument("--tokens-output", metavar="FILE", default=str(TOKENS_OUTPUT))
     parser.add_argument("--palette-output", metavar="FILE", default=str(PALETTE_OUTPUT))
+    parser.add_argument("--semantic-output", metavar="FILE", default=str(SEMANTIC_OUTPUT))
     args = parser.parse_args(argv)
     sources_dir = Path(args.sources)
     try:
@@ -601,6 +787,8 @@ def main(argv=None):
             (Path(args.layout_output), render_layout(load_layout(sources_dir), commit)),
             (Path(args.tokens_output), render_tokens(load_scalars(sources_dir), commit)),
             (Path(args.palette_output), render_palette(load_tokens(sources_dir), commit)),
+            (Path(args.semantic_output), render_semantic(
+                load_tokens(sources_dir), load_shadows(sources_dir), load_scalars(sources_dir), commit)),
         ]
     except UnresolvableToken as e:
         print(f"generate-themes: {e}", file=sys.stderr)

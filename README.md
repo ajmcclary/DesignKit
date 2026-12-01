@@ -2,7 +2,7 @@
 
 Shared design system for CodeEditorKit, DiagramKit, and RepoPrompt.
 
-- `DesignKitTokens` — primitive tokens (spacing, shape, typography, size, opacity, elevation, motion, fallback palette). Foundation-only.
+- `DesignKitTokens` — primitive tokens (spacing, shape, typography, size, opacity, elevation, motion, fallback palette) and `Tokens.SemanticPalette`, each theme's semantic tokens under the design system's own names. Foundation-only.
 - `DesignKitThemes` — the semantic theme pair (`Theme.dark`, `Theme.light`), accessibility resolution, SwiftUI/AppKit/UIKit bridges. Re-exports DesignKitTokens.
 - `DesignKitThemeSelection` / `DesignKitThemeSelectionUI` — the user's appearance preference (System / Light / Dark), its persistence and controller, and the SwiftUI installation modifier.
 
@@ -17,7 +17,12 @@ generated outputs are committed and never edited by hand:
 - `Sources/DesignKitTokens/Tokens+Generated.swift` — spacing, radii and strokes,
   type sizes / weights / line heights / tracking / font stacks, and opacities;
 - `Sources/DesignKitTokens/Palette+Generated.swift` — the accent and its hover,
-  pressed and tint states, status colours, traffic lights and terminal ANSI.
+  pressed and tint states, status colours, traffic lights and terminal ANSI;
+- `Sources/DesignKitTokens/SemanticPalette+Generated.swift` —
+  `Tokens.SemanticPalette.dark` and `.light`: surfaces, ink, borders, rows,
+  fields, buttons, status, rings, shadows, glass, ANSI, syntax, widget
+  rendering and the accent opacity ladder, each member named after its token
+  (`bg-surface` is `bgSurface`).
 
 The hand-written token files hold only the enum namespaces and the constants the
 design system has no token for.
@@ -26,10 +31,13 @@ design system has no token for.
   `python3 -I Scripts/generate-themes.py --sync --design-system <Platform>/projects/design-system`
 - Verify the committed Swift matches the vendored sources (CI runs this):
   `python3 -I Scripts/generate-themes.py --check`
-- The role-to-token mapping lives in `render()` inside the generator, and the
-  scalar and palette mappings in `SCALAR_MAP` / `render_palette`; change them
-  there, regenerate, and review the
-  Swift diff.
+- The role-to-token mapping lives in `render()` inside the generator, the
+  scalar and palette mappings in `SCALAR_MAP` / `render_palette`, and the
+  semantic palette's members in `SEMANTIC_MAP` (member, token, kind); change
+  them there, regenerate, and review the Swift diff.
+- Test the generator: `python3 -I Scripts/generate-themes-tests.py`
+
+Platforms: macOS 14, iOS 17, visionOS 1, watchOS 10, tvOS 17.
 
 ## Usage
 
@@ -50,6 +58,18 @@ struct Sidebar: View {
 
 // At the window root (folds in the system accessibility environment):
 ContentView().designTheme(.dark)
+```
+
+`Theme` is the editor-facing vocabulary. A UI layer with its own role names
+reads the design system's values directly, without importing a UI framework:
+
+```swift
+import DesignKitTokens
+
+let palette = Tokens.SemanticPalette.dark
+palette.bgSurface      // Tokens.Color, `bg-surface`
+palette.shadowCard     // Tokens.Elevation.Shadow, `shadow-card`
+palette.glassBlur      // Double (points), `glass-blur`
 ```
 
 Themes: `Theme.all == [.dark, .light]`, `Theme.default == .dark`,

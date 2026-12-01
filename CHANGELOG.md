@@ -5,6 +5,37 @@ All notable changes to DesignKit are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-01
+
+Additive: a generated semantic palette and three more platforms. No existing
+value, name or generated file changed; `Tokens.schemaVersion` stays `"3.0.0"`.
+
+### Added
+
+- `Tokens.SemanticPalette` (`Sources/DesignKitTokens/SemanticPalette+Generated.swift`),
+  the fifth generated file: one theme's semantic tokens under the design
+  system's own names in camelCase (`bg-surface` is `bgSurface`), with
+  `SemanticPalette.dark` (the dark base) and `.light` (Root Light). 93 members:
+  surfaces, text ink, borders and the focus ring, rows, the accent (`accent`,
+  `accent-hover`, `accent-text`, `accent-contrast`), the neutral fill ladder,
+  fields, buttons, status (including `status-caution` and `status-paused`),
+  rings, `shadow-*`, glass colours, blurs and tint opacity, terminal ANSI,
+  syntax, widget rendering and the `accent-op-*` ladder. It is the
+  design-system vocabulary for a UI layer to map onto its own roles; `Theme`
+  and everything `DesignKitThemes` vends are unchanged. The struct has no
+  public initializer, so a later release can add a member without breaking
+  callers.
+- `Scripts/generate-themes.py`: the `SEMANTIC_MAP` table (member, token, kind),
+  one row per member; a token the files do not define stops generation with
+  exit 2. New value kinds: CSS `box-shadow` shorthand into
+  `Tokens.Elevation.Shadow` (a value with more than one layer, `inset` or a
+  spread is refused, not approximated), px lengths and bare-number opacities.
+  `--check` and `--sync` cover all five generated files; `--semantic-output`
+  redirects the new one.
+- Platforms: `visionOS(.v1)`, `watchOS(.v10)` and `tvOS(.v17)` are declared
+  beside macOS 14 and iOS 17. All four targets already compiled there; nothing
+  is raised.
+
 ## [3.0.2] - 2026-11-30
 
 ### Changed
